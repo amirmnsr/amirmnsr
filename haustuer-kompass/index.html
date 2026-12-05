@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haustür-Kompass</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Arvo:wght@700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool for a canvassing team, direct and calm
+   IDEA the Einsatzkarte on the wall of the Wahlkampfbüro: districts coloured, pins for "früh hin"
+   PICTURE the Stimmbezirk map coloured by priority, ranked walk list beside it
+   COLOUR Tannengrün ground band, sand paper, Klee/Grashalm ramp, Sonne for Briefwahl-früh pins
+   TYPE Arvo 700 display + PT Sans text
+   LAYOUT laptop: map 3/5 + ranking 2/5 under a slim title; phone: title, map, ranking, rest stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fbf9f3,#0f1a14);--card:light-dark(#ffffff,#16241c);--ink:light-dark(#10231a,#eef3ea);--mute:light-dark(#56665c,#a6b6aa);--line:light-dark(#dfe3d8,#2a3b31);--tanne:#005437;--klee:#008939;--gras:#8abd24;--sonne:#fff17a;--sand:light-dark(#efeadc,#22332a);--himmel:#0ba1dd;--alarm:#e6007e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "PT Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Arvo,Georgia,serif;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:clamp(22px,2.6vw,28px);margin-bottom:12px}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 10px}
+a{color:inherit}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--tanne);color:#fff}
+.top .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.top p{margin:6px 0 0;color:#d8eadc;max-width:62ch}
+.kpis{display:flex;flex-wrap:wrap;gap:8px 24px}
+.kpi b{display:block;font:700 clamp(24px,3vw,32px)/1 Arvo,serif;color:var(--sonne);white-space:nowrap}
+.kpi span{font-size:14px;color:#d8eadc}
+.chip{display:inline-block;background:var(--sonne);color:#10231a;border-radius:4px;padding:2px 8px;font-size:14px;font-weight:700}
+.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:stretch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.mapc{display:flex;flex-direction:column}.mapc .fig{flex:1}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+button,.btn{font:700 15px "PT Sans",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--tanne);background:transparent;color:var(--ink);cursor:pointer}
+:root:not([data-theme=light]) button{border-color:var(--gras)}
+@media(prefers-color-scheme:light){:root:not([data-theme=dark]) button{border-color:var(--tanne)}}
+button[aria-pressed=true],button.pri{background:var(--tanne);color:#fff;border-color:var(--tanne)}
+button:hover{background:color-mix(in oklab,var(--klee) 18%,transparent)}
+button[aria-pressed=true]:hover,button.pri:hover{background:var(--klee)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gras);outline-offset:2px}
+.fig{position:relative;min-height:440px;background:var(--sand);border-radius:8px;overflow:hidden}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig path{stroke:var(--card);stroke-width:1;cursor:pointer;transition:opacity .2s}
+.fig path.sel{stroke:var(--alarm);stroke-width:3}
+.fig text{font:700 11px "PT Sans",sans-serif;fill:#10231a;paint-order:stroke;stroke:#ffffffb0;stroke-width:3px;pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;box-shadow:0 4px 14px #0002;display:none;max-width:240px;z-index:2}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
+.ramp{display:flex;height:12px;width:180px;border-radius:3px;overflow:hidden}
+.ramp i{flex:1}
+.pin{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--sonne);border:2px solid #10231a;vertical-align:-2px}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.list li{display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.list li:hover,.list li.sel{border-color:var(--alarm)}
+.list .r{font:700 18px Arvo,serif;color:var(--klee);text-align:right}
+.list .n{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.list .s{font:700 18px Arvo,serif;white-space:nowrap}
+.list .bar{grid-column:2/4;height:6px;background:var(--sand);border-radius:3px}
+.list .bar i{display:block;height:100%;background:var(--klee);border-radius:3px}
+.list .meta{grid-column:2/4;font-size:14px;color:var(--mute)}
+.wave{font-size:13px;font-weight:700;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.w1{background:var(--sonne);color:#10231a}.w2{background:var(--sand);color:var(--ink)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+label{display:block;font-weight:700;font-size:15px}
+label small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--klee);height:32px}
+input[type=date],input[type=number],select,input[type=file]{font:16px "PT Sans",sans-serif;width:100%;min-height:44px;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);margin-top:4px}
+.val{float:right;font-family:Arvo,serif;color:var(--klee)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{cursor:pointer;font-size:14px;color:var(--mute);position:sticky;top:0;background:var(--card)}
+th:nth-child(2),td:nth-child(2),th:nth-child(3),td:nth-child(3){text-align:left}
+td:nth-child(3){white-space:normal;min-width:10em}
+tbody tr{cursor:pointer}tbody tr.sel{background:color-mix(in oklab,var(--alarm) 12%,transparent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.note{font-size:14px;color:var(--mute)}
+.ok{color:var(--klee);font-weight:700}.warn{color:var(--alarm);font-weight:700}
+.need{counter-reset:n;list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.need li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--klee);border-radius:8px;padding:12px 14px}
+.need li.opt{border-left-color:var(--gras)}.need li.crit{border-left-color:var(--alarm)}
+.need b{font-family:Arvo,serif}
+pre{white-space:pre-wrap;background:var(--sand);padding:12px;border-radius:8px;font:14px/1.5 ui-monospace,monospace;margin:0}
+.foot{background:var(--tanne);color:#d8eadc;font-size:14px}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.fig{min-height:360px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:300px}}
+@media(prefers-reduced-motion:reduce){.fig path{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+  <div>
+    <h1>Haustür-Kompass</h1>
+    <p>Wo klingeln wir zuerst? Grünen-Potenzial und Briefwahl-Timing je Stimmbezirk für die Landtagswahl NRW am <b id="wDate">25.04.2027</b>. <span class="chip" id="dataTag">Beispieldaten: Musterstadt (fiktiv)</span></p>
+  </div>
+  <div class="kpis" id="kpis"></div>
+</div></header>
+
+<main class="band"><div class="wrap main">
+  <section class="card mapc">
+    <div class="seg" role="group" aria-label="Kartenansicht">
+      <button data-m="score" aria-pressed="true">Priorität</button>
+      <button data-m="gs" aria-pressed="false">Grünen-Anteil</button>
+      <button data-m="brief" aria-pressed="false">Briefwahl-Quote</button>
+      <button data-m="res" aria-pressed="false">Mobilisierungsreserve</button>
+    </div>
+    <div class="fig" id="fig"><svg id="map" role="img" aria-label="Karte der Stimmbezirke"></svg><div class="tip" id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+  </section>
+  <section class="card">
+    <h2>Top 10 Laufgebiete</h2>
+    <ol class="list" id="top"></ol>
+  </section>
+</div></main>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Stellschrauben</h2>
+  <div class="grid3">
+    <div class="card">
+      <h3>Gewichtung der Priorität</h3>
+      <label for="wH">Grüne Hochburg <span class="val" id="vH"></span><small>Hoher Grünen-Anteil: hier wohnen eure Leute, mobilisieren statt überzeugen.</small></label>
+      <input type="range" id="wH" min="0" max="10" value="5">
+      <label for="wR">Mobilisierungsreserve <span class="val" id="vR"></span><small>Nichtwähler:innen × Grünen-Anteil: geschätzte grüne Stimmen, die zuhause geblieben sind.</small></label>
+      <input type="range" id="wR" min="0" max="10" value="4">
+      <label for="wD">Türdichte <span class="val" id="vD"></span><small>Wahlberechtigte je km²: mehr Türen pro Stunde Laufweg.</small></label>
+      <input type="range" id="wD" min="0" max="10" value="2">
+    </div>
+    <div class="card">
+      <h3>Timing</h3>
+      <label for="eDate">Wahltag</label>
+      <input type="date" id="eDate" value="2027-04-25">
+      <label for="bT" style="margin-top:12px">Briefwahl-Schwelle für frühe Welle <span class="val" id="vT"></span><small>Bezirke über diesem Wahlschein-Anteil bekommen die frühe Welle, bevor die Unterlagen ausgefüllt auf dem Küchentisch liegen.</small></label>
+      <input type="range" id="bT" min="5" max="70" value="35">
+      <p class="note" id="waves"></p>
+    </div>
+    <div class="card">
+      <h3>Aufwand</h3>
+      <label for="hh">Wahlberechtigte pro Haushalt <small>NRW-Schnitt grob 1,7 bis 2,0</small></label>
+      <input type="number" id="hh" min="1" max="4" step="0.1" value="1.8">
+      <label for="dph" style="margin-top:12px">Türen pro Stunde und Team <small>Erfahrungswert Mehrfamilienhaus 30 bis 50, Einfamilienhaus 15 bis 25</small></label>
+      <input type="number" id="dph" min="5" max="120" step="1" value="30">
+      <p class="note" id="effort"></p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap card">
+  <div class="row" style="justify-content:space-between;margin-top:0"><h2 style="margin:0">Alle Stimmbezirke</h2>
+    <div class="row" style="margin:0"><button id="copy">Liste kopieren</button><button id="dl" class="pri">CSV herunterladen</button></div></div>
+  <p class="note" id="copyMsg">Klick auf eine Spaltenüberschrift sortiert. Die CSV passt in Excel, Google Sheets oder die Laufzettel-Planung.</p>
+  <div class="scroll" style="max-height:520px"><table id="tbl"><thead><tr>
+    <th data-k="rank">Rang</th><th data-k="id">Nr.</th><th data-k="name">Bezirk</th><th data-k="score">Priorität</th><th data-k="gs">Grüne</th><th data-k="brief">Briefwahl</th><th data-k="nw">Nichtwähl.</th><th data-k="res">Reserve</th><th data-k="doors">Türen</th><th data-k="wave">Welle</th>
+  </tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0" id="import"><div class="wrap">
+  <h2>Eigene Daten laden</h2>
+  <p>Zwei Dateien reichen: die Stimmbezirks-Grenzen als GeoJSON und die Ergebnisse als CSV aus dem Wahlportal der Stadt. Alles bleibt in eurem Browser, nichts wird hochgeladen.</p>
+  <div class="grid3">
+    <div class="card"><h3>1. Grenzen (GeoJSON)</h3>
+      <input type="file" id="fGeo" accept=".geojson,.json">
+      <label for="kGeo" style="margin-top:10px">Feld mit der Bezirksnummer</label><select id="kGeo"></select>
+      <label for="nGeo" style="margin-top:10px">Feld mit dem Namen (optional)</label><select id="nGeo"></select>
+      <p class="note" id="sGeo">Shapefile? In mapshaper.org reinziehen, als GeoJSON exportieren.</p></div>
+    <div class="card"><h3>2. Ergebnisse (CSV)</h3>
+      <input type="file" id="fCsv" accept=".csv,.txt">
+      <div id="mapCsv"></div>
+      <p class="note" id="sCsv">votemanager-Export („Open Data“) wird automatisch erkannt.</p></div>
+    <div class="card"><h3>3. Verknüpfen</h3>
+      <p class="note">Die Nummern werden ohne führende Nullen verglichen (0101 = 101).</p>
+      <button class="pri" id="apply" disabled>Daten übernehmen</button>
+      <button id="demo">Zurück zu Beispieldaten</button>
+      <p class="note" id="sJoin"></p></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Datencheck: was wir brauchen und woher</h2>
+  <ol class="need">
+    <li class="crit"><b>Ergebnisse je Stimmbezirk.</b> Landtagswahl 2022, Bundestagswahl 2025, Kommunalwahl 2025. Quelle: Wahlportal der Stadt (meist votemanager, Button „Open Data“ oder „Download“), sonst Wahlamt. Öffentlich, kostenlos.</li>
+    <li class="crit"><b>Wahlschein-Vermerke je Stimmbezirk (Spalte A2 bzw. „mit Sperrvermerk W“).</b> Das ist unsere Briefwahl-Tendenz und steckt im selben Export. Achtung: Briefwahlstimmen werden in Briefwahlbezirken ausgezählt, die mehrere Stimmbezirke bündeln. Der Grünen-Anteil je Stimmbezirk ist deshalb der Urnen-Anteil. Die Zuordnung Stimmbezirk → Briefwahlbezirk gibt’s beim Wahlamt.</li>
+    <li class="crit"><b>Grenzen der Stimmbezirke als Geodaten.</b> Open-Data-Portal der Stadt oder Wahlamt bzw. Vermessungsamt (Shapefile, GeoJSON, auch in UTM/EPSG 25832, kann das Tool). Fragt gezielt nach dem Zuschnitt, der zu den Ergebnissen passt, und ab wann der Zuschnitt für 2027 feststeht.</li>
+    <li><b>Wahlkreis-Zuschnitt LTW 2027.</b> Welche Städte und Stadtteile gehören zu Theresas Wahlkreis? Steht in den Bekanntmachungen der Landeswahlleitung NRW.</li>
+    <li><b>Straßenverzeichnis je Stimmbezirk.</b> Welche Straßen und Hausnummern in welchem Bezirk liegen. Damit werden aus Bezirken Laufzettel. Wahlamt fragen.</li>
+    <li class="opt"><b>Optional: Zensus 2022 im 100-m-Gitter.</b> Einwohner und Altersstruktur, frei bei destatis. Wichtig, weil 2027 erstmals ab 16 gewählt wird: In den alten Ergebnissen fehlen diese Erstwähler:innen komplett.</li>
+    <li class="opt"><b>Nicht ins Tool:</b> Wählerverzeichnis oder Melderegister-Auskünfte. Wir arbeiten nur mit aggregierten Zahlen je Bezirk, das ist datenschutzrechtlich sauber.</li>
+  </ol>
+  <h3 style="margin-top:20px">Mail ans Wahlamt, zum Kopieren</h3>
+  <pre id="mail">Betreff: Anfrage Stimmbezirksdaten für Landtagswahl 2027
+
+Sehr geehrte Damen und Herren,
+
+für die Vorbereitung der Landtagswahl am 25. April 2027 bitten wir um folgende Daten, jeweils auf Ebene der Stimmbezirke:
+
+1. Wahlergebnisse der Landtagswahl 2022, Bundestagswahl 2025 und Kommunalwahl 2025 als CSV (inkl. Wahlberechtigte mit Wahlscheinvermerk)
+2. Geometrien der Stimmbezirke (Shapefile oder GeoJSON) passend zu diesen Wahlen
+3. Zuordnung der Stimmbezirke zu den Briefwahlbezirken
+4. Straßenverzeichnis je Stimmbezirk
+5. Information, ab wann die Stimmbezirkseinteilung für die Landtagswahl 2027 feststeht
+
+Es geht ausschließlich um aggregierte, nicht personenbezogene Daten.
+
+Vielen Dank und freundliche Grüße</pre>
+  <div class="row"><button id="copyMail">Mail kopieren</button><span class="note" id="mailMsg"></span></div>
+</div></section>
+
+<footer class="band foot"><div class="wrap">Haustür-Kompass MVP. Rechnet komplett im Browser. Priorität = gewichteter Perzentil-Rang aus Hochburg, Reserve und Türdichte (0 bis 100). Beispieldaten sind frei erfunden.</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=(v,d=0)=>(v*100).toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d})+' %';
+const num=v=>Math.round(v).toLocaleString('de-DE');
+const fmtD=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
+const normId=k=>String(k??'').trim().replace(/^0+(?=\d)/,'');
+let rows=[], mode='score', sel=null, sortK='rank', sortDir=1, isDemo=true;
+let geo=null, csv=null;
+
+/* ---------- Beispieldaten: fiktive Musterstadt ---------- */
+function demo(){
+  let s=20270425;const r=()=>(s=s*16807%2147483647)/2147483647;
+  const C=8,R=6,lon0=6.95,lat0=51.43,dx=.012,dy=.008,V=[];
+  for(let j=0;j<=R;j++){V[j]=[];for(let i=0;i<=C;i++){const e=(i>0&&i<C&&j>0&&j<R)?1:0;V[j][i]=[lon0+i*dx+(r()-.5)*dx*.5*e,lat0-j*dy+(r()-.5)*dy*.5*e]}}
+  const names=['Altstadt','Univiertel','Hafen','Bahnhof','Am Park','Kirchfeld','Lindenhof','Nordheide','Mühlenbach','Sonnenhang','Eichkamp','Westend','Gartenstadt','Brückenfeld','Rosenhügel','Ostfeld'];
+  const out=[];let n=101;
+  for(let j=0;j<R;j++)for(let i=0;i<C;i++){
+    const d=Math.min(1,Math.hypot((i-2.5)/4,(j-2)/3.2));
+    const A=Math.round(1100+r()*1300-d*300);
+    const brief=Math.min(.62,.2+.3*d+(r()-.5)*.1);
+    const A2=Math.round(A*brief);
+    const B=Math.round((A-A2)*(.5+.18*r()-.08*d));
+    const D=Math.round(B*.985);
+    const gs=Math.max(.04,.27-.2*d+(r()-.5)*.08);
+    out.push({id:String(n),name:names[(i+j*3)%names.length]+' '+(1+((i*7+j)%4)),A,A2,B,D,G:Math.round(D*gs),
+      rings:[[V[j][i],V[j][i+1],V[j+1][i+1],V[j+1][i],V[j][i]]],ll:true});n++;
+  }
+  return out;
+}
+
+/* ---------- Geometrie ---------- */
+function prep(list){
+  const ll=list[0]?.ll; let lat0=0,c=0;
+  if(ll){list.forEach(b=>b.rings.forEach(rg=>rg.forEach(p=>{lat0+=p[1];c++})));lat0/=c||1}
+  const k=Math.cos(lat0*Math.PI/180);
+  list.forEach(b=>{
+    b.xy=b.rings.map(rg=>rg.map(p=>ll?[p[0]*111320*k,p[1]*110574]:[p[0],p[1]]));
+    let a=0,cx=0,cy=0;
+    b.xy.forEach((rg,ri)=>{let ra=0,rx=0,ry=0;for(let i=0;i<rg.length-1;i++){const[x0,y0]=rg[i],[x1,y1]=rg[i+1],f=x0*y1-x1*y0;ra+=f;rx+=(x0+x1)*f;ry+=(y0+y1)*f}
+      if(b.holes?.has(ri))a-=Math.abs(ra/2);else{a+=Math.abs(ra/2);if(Math.abs(ra)>Math.abs(b._big||0)){b._big=ra;cx=rx/(3*ra);cy=ry/(3*ra)}}});
+    b.km2=Math.max(a/1e6,.001);b.c=[cx,cy];
+    if(ll){b.ll_c=[cx/(111320*k),cy/110574]}
+  });
+}
+
+/* ---------- Kennzahlen ---------- */
+function prank(arr){const s=[...arr].sort((a,b)=>a-b),n=s.length;return arr.map(v=>{if(n<2)return 1;let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;s[m]<v?lo=m+1:hi=m}return lo/(n-1)})}
+function compute(){
+  const wH=+$('#wH').value,wR=+$('#wR').value,wD=+$('#wD').value,ws=wH+wR+wD||1,th=+$('#bT').value/100,hh=+$('#hh').value||1.8;
+  rows.forEach(b=>{b.gs=b.D?b.G/b.D:0;b.brief=b.A?b.A2/b.A:0;b.nw=Math.max(0,b.A-b.A2-b.B);b.res=b.nw*b.gs;b.dens=b.A/b.km2;b.doors=b.A/hh});
+  const pH=prank(rows.map(b=>b.gs)),pR=prank(rows.map(b=>b.res)),pD=prank(rows.map(b=>b.dens));
+  rows.forEach((b,i)=>{b.score=100*(wH*pH[i]+wR*pR[i]+wD*pD[i])/ws;b.wave=b.brief>=th?1:2});
+  [...rows].sort((a,b)=>b.score-a.score).forEach((b,i)=>b.rank=i+1);
+  $('#vH').textContent=wH;$('#vR').textContent=wR;$('#vD').textContent=wD;$('#vT').textContent=Math.round(th*100)+' %';
+}
+
+/* ---------- Zeichnen ---------- */
+const RAMP={score:['#f3efe0','#005437'],gs:['#f3efe0','#008939'],brief:['#eef6fb','#0a5f8a'],res:['#f6f0d8','#6a7f12']};
+const VAL={score:b=>b.score/100,gs:b=>b.gs,brief:b=>b.brief,res:b=>b.res};
+const LBL={score:b=>Math.round(b.score)+' von 100',gs:b=>pct(b.gs,1),brief:b=>pct(b.brief),res:b=>num(b.res)+' Stimmen'};
+function classes(){const v=rows.map(VAL[mode]).sort((a,b)=>a-b);return[.2,.4,.6,.8].map(q=>v[Math.floor(q*(v.length-1))])}
+function colorOf(b,br){const v=VAL[mode](b);let c=0;br.forEach(t=>{if(v>t)c++});const[lo,hi]=RAMP[mode];return`color-mix(in oklab,${hi} ${c*25}%,${lo})`}
+const svg=$('#map'),fig=$('#fig'),tip=$('#tip');
+function draw(){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!rows.length)return;
+  let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;rows.forEach(b=>b.xy.forEach(rg=>rg.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)})));
+  const m=14,sc=Math.min((W-2*m)/(x1-x0||1),(H-2*m)/(y1-y0||1)),ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
+  const P=([x,y])=>[(ox+(x-x0)*sc).toFixed(1),(oy+(y1-y)*sc).toFixed(1)];
+  const br=classes();let out='',lab='';
+  rows.forEach((b,i)=>{
+    const d=b.xy.map(rg=>'M'+rg.map(p=>P(p).join(',')).join('L')+'Z').join('');
+    out+=`<path d="${d}" data-i="${i}" fill-rule="evenodd" style="fill:${colorOf(b,br)}"${b===sel?' class="sel"':''}/>`;
+    const[cx,cy]=P(b.c),ext=Math.sqrt(b.km2*1e6)*sc;
+    if(mode==='score'&&b.wave===1)lab+=`<circle cx="${cx}" cy="${+cy-(ext>34?9:0)}" r="${ext>20?5:3}" fill="#fff17a" stroke="#10231a" stroke-width="1.5" pointer-events="none"/>`;
+    if(ext>34)lab+=`<text x="${cx}" y="${+cy+(mode==='score'&&b.wave===1?9:4)}" text-anchor="middle">${esc(b.id)}</text>`;
+  });
+  svg.innerHTML=out+lab;
+  const[lo,hi]=RAMP[mode];
+  $('#legend').innerHTML=`<span>${{score:'Priorität',gs:'Grünen-Anteil (Urne)',brief:'Anteil mit Wahlschein',res:'Grüne Nichtwähler:innen'}[mode]}</span><span>${mode==='score'?'niedrig':esc(LBL[mode]({score:0,gs:br[0],brief:br[0],res:br[0]}))}</span><span class="ramp">${[0,1,2,3,4].map(c=>`<i style="background:color-mix(in oklab,${hi} ${c*25}%,${lo})"></i>`).join('')}</span><span>${mode==='score'?'hoch':esc(LBL[mode]({score:0,gs:br[3],brief:br[3],res:br[3]}))}</span>${mode==='score'?'<span><i class="pin"></i> frühe Welle (viel Briefwahl)</span>':''}<span>Fünf gleich große Gruppen</span>`;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+svg.addEventListener('mousemove',e=>{const i=e.target.dataset?.i;if(i==null){tip.style.display='none';return}
+  const b=rows[i],r=fig.getBoundingClientRect();
+  tip.innerHTML=`<b>${esc(b.id)} ${esc(b.name)}</b><br>Priorität ${Math.round(b.score)} · Rang ${b.rank}<br>Grüne ${pct(b.gs,1)} · Briefwahl ${pct(b.brief)}<br>Reserve ≈ ${num(b.res)} Stimmen<br><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'Frühe Welle':'Schlussspurt'}</span>`;
+  tip.style.display='block';const x=e.clientX-r.left,y=e.clientY-r.top;tip.style.left=Math.min(x+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=Math.max(6,y-tip.offsetHeight-10)+'px'});
+svg.addEventListener('mouseleave',()=>tip.style.display='none');
+svg.addEventListener('click',e=>{const i=e.target.dataset?.i;if(i!=null)pick(rows[i])});
+
+function waveDates(){const[y,m,d]=$('#eDate').value.split('-').map(Number);const E=new Date(y,m-1,d||1),a=n=>{const x=new Date(E);x.setDate(x.getDate()-n);return x};
+  return{E,w1:[a(42),a(22)],w2:[a(14),a(1)]}}
+function render(){
+  compute();const WD=waveDates(),srt=[...rows].sort((a,b)=>a.rank-b.rank),top=srt.slice(0,10),dph=+$('#dph').value||30;
+  $('#wDate').textContent=fmtD(WD.E);
+  const tA=rows.reduce((s,b)=>s+b.A,0),tG=rows.reduce((s,b)=>s+b.G,0),tD=rows.reduce((s,b)=>s+b.D,0),tW=rows.reduce((s,b)=>s+b.A2,0),n1=rows.filter(b=>b.wave===1).length;
+  $('#kpis').innerHTML=[[rows.length,'Stimmbezirke'],[pct(tD?tG/tD:0,1),'Grüne an der Urne'],[pct(tA?tW/tA:0),'mit Wahlschein'],[n1,'Bezirke frühe Welle']].map(([v,l])=>`<div class="kpi"><b>${esc(v)}</b><span>${l}</span></div>`).join('');
+  $('#top').innerHTML=top.map(b=>`<li data-id="${esc(b.id)}"${b===sel?' class="sel"':''}><span class="r">${b.rank}</span><span class="n">${esc(b.name)} <span class="note">${esc(b.id)}</span></span><span class="s">${Math.round(b.score)}</span><span class="bar"><i style="width:${b.score.toFixed(1)}%"></i></span><span class="meta">Grüne ${pct(b.gs,1)} · Briefwahl ${pct(b.brief)} · ${num(b.doors)} Türen · <span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'frühe Welle':'Schlussspurt'}</span></span></li>`).join('');
+  $('#waves').innerHTML=`<b>Frühe Welle:</b> ${fmtD(WD.w1[0])} bis ${fmtD(WD.w1[1])}, rund um den Briefwahlstart.<br><b>Schlussspurt:</b> ${fmtD(WD.w2[0])} bis ${fmtD(WD.w2[1])}.<br>${n1} von ${rows.length} Bezirken liegen über der Schwelle.`;
+  const tD10=top.reduce((s,b)=>s+b.doors,0);
+  $('#effort').innerHTML=`Top 10 = <b>${num(tD10)} Türen</b>, also rund <b>${num(tD10/dph)} Team-Stunden</b>. Mit 5 Zweierteams à 2 Stunden pro Abend sind das ${num(tD10/dph/10)} Abende.`;
+  table();draw();
+}
+function table(){
+  const k=sortK,s=[...rows].sort((a,b)=>{const x=a[k],y=b[k];return(typeof x==='string'?x.localeCompare(y,'de',{numeric:true}):x-y)*sortDir});
+  $('#tbl tbody').innerHTML=s.map(b=>`<tr data-id="${esc(b.id)}"${b===sel?' class="sel"':''}><td>${b.rank}</td><td>${esc(b.id)}</td><td>${esc(b.name)}</td><td><b>${Math.round(b.score)}</b></td><td>${pct(b.gs,1)}</td><td>${pct(b.brief)}</td><td>${num(b.nw)}</td><td>${num(b.res)}</td><td>${num(b.doors)}</td><td><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'früh':'spät'}</span></td></tr>`).join('');
+}
+function pick(b){sel=sel===b?null:b;render();if(sel){$(`#tbl tr[data-id="${CSS.escape(sel.id)}"]`)?.scrollIntoView({block:'nearest'})}}
+$('#top').addEventListener('click',e=>{const li=e.target.closest('li');if(li)pick(rows.find(b=>b.id===li.dataset.id))});
+$('#tbl tbody').addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr)pick(rows.find(b=>b.id===tr.dataset.id))});
+$$('#tbl th').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(['rank','id','name','wave'].includes(k)?1:-1);sortK=k;table()}));
+$$('[data-m]').forEach(bt=>bt.addEventListener('click',()=>{mode=bt.dataset.m;$$('[data-m]').forEach(x=>x.setAttribute('aria-pressed',x===bt));draw()}));
+['wH','wR','wD','bT','eDate','hh','dph'].forEach(id=>$('#'+id).addEventListener('input',()=>{render();save()}));
+
+/* ---------- Export ---------- */
+function csvOut(){const WD=waveDates(),f=v=>String(v).replace('.',',');
+  return['Rang;Nr;Bezirk;Prioritaet;Gruene %;Briefwahl %;Nichtwaehler;Reserve;Tueren;Welle;Zeitfenster',...[...rows].sort((a,b)=>a.rank-b.rank).map(b=>[b.rank,b.id,'"'+b.name.replace(/"/g,'""')+'"',Math.round(b.score),f((b.gs*100).toFixed(1)),f((b.brief*100).toFixed(1)),Math.round(b.nw),Math.round(b.res),Math.round(b.doors),b.wave===1?'frueh':'Schlussspurt',b.wave===1?fmtD(WD.w1[0])+'-'+fmtD(WD.w1[1]):fmtD(WD.w2[0])+'-'+fmtD(WD.w2[1])].join(';'))].join('\n')}
+async function copyTxt(t,el,ok){try{await navigator.clipboard.writeText(t);el.textContent=ok}catch{el.textContent='Kopieren blockiert. Bitte Text markieren und mit Strg+C kopieren.'}}
+$('#copy').addEventListener('click',()=>copyTxt(csvOut(),$('#copyMsg'),'Kopiert. In Excel oder Sheets einfügen, Trennzeichen Semikolon.'));
+$('#dl').addEventListener('click',()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csvOut()],{type:'text/csv'}));a.download='haustuer-kompass.csv';document.body.append(a);a.click();a.remove();$('#copyMsg').textContent='Download gestartet. Kommt nichts an? Dann „Liste kopieren“ nutzen.'}catch{$('#copyMsg').textContent='Download hier blockiert. Nutzt „Liste kopieren“.'}});
+$('#copyMail').addEventListener('click',()=>copyTxt($('#mail').textContent,$('#mailMsg'),'Kopiert.'));
+
+/* ---------- Import ---------- */
+const opts=(el,keys,guess)=>{el.innerHTML='<option value="">nicht vorhanden</option>'+keys.map(k=>`<option${k===guess?' selected':''}>${esc(k)}</option>`).join('')};
+$('#fGeo').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text()),fs=(j.features||[]).filter(x=>x.geometry&&/Polygon/.test(x.geometry.type));if(!fs.length)throw 0;
+    const keys=Object.keys(fs[0].properties||{});geo=fs;
+    opts($('#kGeo'),keys,keys.find(k=>/stimm|bezirk|wbz|nr|nummer|id/i.test(k))||keys[0]);opts($('#nGeo'),keys,keys.find(k=>/name|bez/i.test(k)&&!/nr/i.test(k)));
+    $('#sGeo').innerHTML=`<span class="ok">${fs.length} Flächen gelesen.</span>`}catch{geo=null;$('#sGeo').innerHTML='<span class="warn">Keine Polygone gefunden. Ist es wirklich GeoJSON?</span>'}ready()});
+function parseCsv(t){t=t.replace(/^\ufeff/,'');const first=t.split(/\r?\n/)[0],dl=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?';':',',out=[];let row=[],cell='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){cell+='"';i++}else q=false}else cell+=ch}
+    else if(ch==='"')q=true;else if(ch===dl){row.push(cell);cell=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(cell);if(row.some(c=>c!==''))out.push(row);row=[];cell=''}else cell+=ch}
+  row.push(cell);if(row.some(c=>c!==''))out.push(row);return out}
+const FIELDS=[['id','Bezirksnummer',h=>h.find(k=>/^gebiet-nr$/i.test(k))||h.find(k=>/nr|nummer|bezirk/i.test(k))],['name','Bezirksname',h=>h.find(k=>/^gebiet-name$/i.test(k))||h.find(k=>/name/i.test(k))],['A','Wahlberechtigte gesamt (A)',h=>h.find(k=>k==='A')||h.find(k=>/wahlberechtigt/i.test(k))],['A2','davon mit Wahlschein (A2)',h=>h.find(k=>k==='A2')||h.find(k=>/wahlschein|sperrverm/i.test(k))],['B','Wähler:innen (B)',h=>h.find(k=>k==='B')||h.find(k=>/^w(ä|ae)hler/i.test(k))],['D','Gültige Stimmen (D oder F)',h=>h.find(k=>k==='F')||h.find(k=>k==='D')||h.find(k=>/g(ü|ue)ltig/i.test(k)&&!/un/i.test(k))],['G','Stimmen Grüne',h=>h.filter(k=>/gr(ü|ue)ne/i.test(k)).pop()]];
+$('#fCsv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if(t.includes('\ufffd'))t=new TextDecoder('windows-1252').decode(buf);
+  const d=parseCsv(t);if(d.length<2){$('#sCsv').innerHTML='<span class="warn">Leere oder unlesbare Datei.</span>';csv=null;return ready()}
+  csv={h:d[0].map(s=>s.trim()),r:d.slice(1)};
+  $('#mapCsv').innerHTML=FIELDS.map(([k,l])=>`<label for="c_${k}" style="margin-top:8px">${l}</label><select id="c_${k}"></select>`).join('');
+  FIELDS.forEach(([k,,g])=>opts($('#c_'+k),csv.h,g(csv.h)));
+  $('#sCsv').innerHTML=`<span class="ok">${csv.r.length} Zeilen, ${csv.h.length} Spalten.</span> Bei Landtagswahl: Zweitstimmen-Spalten (F…) wählen.`;ready()});
+function ready(){$('#apply').disabled=!(geo&&csv)}
+const toN=v=>{v=String(v??'').trim();if(!v)return 0;if(/,\d{1,2}$/.test(v)||/\.\d{3}(\D|$)/.test(v))v=v.replace(/\./g,'').replace(',','.');return+v||0};
+$('#apply').addEventListener('click',()=>{
+  const ix=k=>csv.h.indexOf($('#c_'+k).value),I=Object.fromEntries(FIELDS.map(([k])=>[k,ix(k)]));
+  if(['id','A','B','D','G'].some(k=>I[k]<0)){$('#sJoin').innerHTML='<span class="warn">Bitte mindestens Nummer, Wahlberechtigte, Wähler:innen, Gültige und Grüne zuordnen.</span>';return}
+  const res=new Map(csv.r.map(r=>[normId(r[I.id]),r])),kG=$('#kGeo').value,nG=$('#nGeo').value,out=[];let miss=0;
+  geo.forEach(f=>{const id=normId(f.properties?.[kG]),r=res.get(id);if(!r){miss++;return}
+    const g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.coordinates,rings=[],holes=new Set();
+    polys.forEach(p=>p.forEach((rg,ri)=>{if(ri>0)holes.add(rings.length);rings.push(rg)}));
+    const ll=Math.abs(rings[0][0][0])<=180&&Math.abs(rings[0][0][1])<=90;
+    out.push({id,name:String((I.name>=0&&r[I.name])||f.properties?.[nG]||'Bezirk '+id),A:toN(r[I.A]),A2:I.A2>=0?toN(r[I.A2]):0,B:toN(r[I.B]),D:toN(r[I.D]),G:toN(r[I.G]),rings,holes,ll})});
+  if(!out.length){$('#sJoin').innerHTML='<span class="warn">Keine Nummer passt zusammen. Stimmen die gewählten Felder?</span>';return}
+  rows=out;isDemo=false;sel=null;prep(rows);
+  medTh();
+  $('#dataTag').textContent=`Eigene Daten: ${rows.length} Bezirke`;
+  $('#sJoin').innerHTML=`<span class="ok">${rows.length} Bezirke verknüpft.</span>${miss?` <span class="warn">${miss} Flächen ohne Ergebnis.</span>`:''} ${I.A2<0?'<span class="warn">Ohne Wahlschein-Spalte gibt es keine Briefwahl-Tendenz.</span>':''}`;
+  render();scrollTo({top:0,behavior:'smooth'})});
+$('#demo').addEventListener('click',()=>{rows=demo();prep(rows);isDemo=true;sel=null;medTh();$('#dataTag').textContent='Beispieldaten: Musterstadt (fiktiv)';$('#sJoin').textContent='';render()});
+
+/* ---------- Start ---------- */
+function medTh(){const v=rows.map(b=>b.A?b.A2/b.A:0).sort((a,b)=>a-b);$('#bT').value=Math.round(v[Math.floor(v.length/2)]*100)||35}
+function save(){try{localStorage.setItem('hk',JSON.stringify(Object.fromEntries(['wH','wR','wD','eDate','hh','dph'].map(k=>[k,$('#'+k).value]))))}catch{}}
+try{const s=JSON.parse(localStorage.getItem('hk')||'{}');Object.entries(s).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v})}catch{}
+rows=demo();prep(rows);medTh();render();
+}
+</script>
+</body>
+</html>
