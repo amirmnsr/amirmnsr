@@ -6,6 +6,7 @@
 <title>Haustür-Kompass</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Arvo:wght@700&family=PT+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 /* VOICE work tool for a canvassing team, direct and calm
    IDEA the Einsatzkarte on the wall of the Wahlkampfbüro: districts coloured, pins for "früh hin"
@@ -33,9 +34,17 @@ a{color:inherit}
 .kpi b{display:block;font:700 clamp(24px,3vw,32px)/1 Arvo,serif;color:var(--sonne);white-space:nowrap}
 .kpi span{font-size:14px;color:#d8eadc}
 .chip{display:inline-block;background:var(--sonne);color:#10231a;border-radius:4px;padding:2px 8px;font-size:14px;font-weight:700}
-.main{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:20px;align-items:stretch}
+.main{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,3fr);gap:20px;align-items:stretch}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
 .mapc{display:flex;flex-direction:column}.mapc .fig{flex:1}
+#map{position:absolute;inset:0}
+.leaflet-container{background:var(--sand);font:15px "PT Sans",sans-serif}
+.lbl{font:700 12px "PT Sans",sans-serif;color:#10231a;text-align:center;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
+.fig.fs{position:fixed;inset:0;z-index:50;border-radius:0}
+.info{position:absolute;left:10px;bottom:10px;z-index:800;width:min(340px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;box-shadow:0 6px 20px #0003;font-size:15px}
+.info .x{position:absolute;top:4px;right:4px;min-height:36px;padding:2px 10px;border:0;font-size:22px}
+.info h3{padding-right:30px}
+.find{max-width:260px;margin:0}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 button,.btn{font:700 15px "PT Sans",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--tanne);background:transparent;color:var(--ink);cursor:pointer}
 :root:not([data-theme=light]) button{border-color:var(--gras)}
@@ -44,12 +53,7 @@ button[aria-pressed=true],button.pri{background:var(--tanne);color:#fff;border-c
 button:hover{background:color-mix(in oklab,var(--klee) 18%,transparent)}
 button[aria-pressed=true]:hover,button.pri:hover{background:var(--klee)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gras);outline-offset:2px}
-.fig{position:relative;min-height:440px;background:var(--sand);border-radius:8px;overflow:hidden}
-.fig>svg{position:absolute;inset:0;width:100%;height:100%}
-.fig path{stroke:var(--card);stroke-width:1;cursor:pointer;transition:opacity .2s}
-.fig path.sel{stroke:var(--alarm);stroke-width:3}
-.fig text{font:700 11px "PT Sans",sans-serif;fill:#10231a;paint-order:stroke;stroke:#ffffffb0;stroke-width:3px;pointer-events:none}
-.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;box-shadow:0 4px 14px #0002;display:none;max-width:240px;z-index:2}
+.fig{position:relative;min-height:min(78vh,720px);background:var(--sand);border-radius:8px;overflow:hidden}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:10px;font-size:14px;color:var(--mute)}
 .ramp{display:flex;height:12px;width:180px;border-radius:3px;overflow:hidden}
 .ramp i{flex:1}
@@ -85,11 +89,10 @@ tbody tr{cursor:pointer}tbody tr.sel{background:color-mix(in oklab,var(--alarm) 
 .need li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--klee);border-radius:8px;padding:12px 14px}
 .need li.opt{border-left-color:var(--gras)}.need li.crit{border-left-color:var(--alarm)}
 .need b{font-family:Arvo,serif}
-pre{white-space:pre-wrap;background:var(--sand);padding:12px;border-radius:8px;font:14px/1.5 ui-monospace,monospace;margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sand);padding:12px;border-radius:8px;font:14px/1.5 ui-monospace,monospace;margin:0}
 .foot{background:var(--tanne);color:#d8eadc;font-size:14px}
-@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.fig{min-height:360px}}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:300px}}
-@media(prefers-reduced-motion:reduce){.fig path{transition:none}}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.fig{min-height:520px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.fig{min-height:460px}}
 </style>
 </head>
 <body>
@@ -109,8 +112,10 @@ pre{white-space:pre-wrap;background:var(--sand);padding:12px;border-radius:8px;f
       <button data-m="brief" aria-pressed="false">Briefwahl-Quote</button>
       <button data-m="res" aria-pressed="false">Mobilisierungsreserve</button>
     </div>
-    <div class="fig" id="fig"><svg id="map" role="img" aria-label="Karte der Stimmbezirke"></svg><div class="tip" id="tip"></div></div>
+    <div class="seg"><button id="base" aria-pressed="false">Stadtplan</button><button id="fsb">Vollbild</button><select id="find" class="find" aria-label="Bezirk finden"></select></div>
+    <div class="fig" id="fig"><div id="map" aria-label="Karte der Stimmbezirke"></div><div class="info" id="info" hidden></div></div>
     <div class="legend" id="legend"></div>
+    <p class="note" id="mapNote" style="margin:6px 0 0"></p>
   </section>
   <section class="card">
     <h2>Top 10 Laufgebiete</h2>
@@ -171,6 +176,14 @@ pre{white-space:pre-wrap;background:var(--sand);padding:12px;border-radius:8px;f
       <input type="file" id="fCsv" accept=".csv,.txt">
       <div id="mapCsv"></div>
       <p class="note" id="sCsv">votemanager-Export („Open Data“) wird automatisch erkannt.</p></div>
+    <div class="card"><h3>Straßen-Layer (optional)</h3>
+      <input type="file" id="fStr" accept=".geojson,.json">
+      <p class="note" id="sStr">Macht aus jedem Bezirk eine Straßenliste zum Ablaufen. So kommt ihr dran: overpass-turbo.eu öffnen, Abfrage unten einfügen, Stadt eintragen, Ausführen, Export als GeoJSON.</p>
+      <pre id="ovp">[out:json][timeout:60];
+area["name"="STADT"]["admin_level"="8"]->.a;
+way(area.a)["highway"~"^(residential|living_street|tertiary|secondary|primary|unclassified|pedestrian)$"]["name"];
+out geom;</pre>
+      <div class="row"><button id="copyOvp">Abfrage kopieren</button></div></div>
     <div class="card"><h3>3. Verknüpfen</h3>
       <p class="note">Die Nummern werden ohne führende Nullen verglichen (0101 = 101).</p>
       <button class="pri" id="apply" disabled>Daten übernehmen</button>
@@ -211,6 +224,7 @@ Vielen Dank und freundliche Grüße</pre>
 
 <footer class="band foot"><div class="wrap">Haustür-Kompass MVP. Rechnet komplett im Browser. Priorität = gewichteter Perzentil-Rang aus Hochburg, Reserve und Türdichte (0 bis 100). Beispieldaten sind frei erfunden.</div></footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -219,6 +233,7 @@ const pct=(v,d=0)=>(v*100).toLocaleString('de-DE',{maximumFractionDigits:d,minim
 const num=v=>Math.round(v).toLocaleString('de-DE');
 const fmtD=d=>d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'});
 const normId=k=>String(k??'').trim().replace(/^0+(?=\d)/,'');
+let demoStreets=[];
 let rows=[], mode='score', sel=null, sortK='rank', sortDir=1, isDemo=true;
 let geo=null, csv=null;
 
@@ -238,25 +253,28 @@ function demo(){
     const D=Math.round(B*.985);
     const gs=Math.max(.04,.27-.2*d+(r()-.5)*.08);
     out.push({id:String(n),name:names[(i+j*3)%names.length]+' '+(1+((i*7+j)%4)),A,A2,B,D,G:Math.round(D*gs),
-      rings:[[V[j][i],V[j][i+1],V[j+1][i+1],V[j+1][i],V[j][i]]],ll:true});n++;
+      polys:[[[V[j][i],V[j][i+1],V[j+1][i+1],V[j+1][i],V[j][i]]]]});n++;
   }
+  const sn=['Lindenstraße','Schulstraße','Gartenstraße','Bergstraße','Kirchstraße','Am Mühlenbach','Wiesenweg','Rosenstraße','Bahnhofstraße','Talstraße','Friedhofsweg','Waldstraße','Ahornweg','Birkenallee','Feldstraße','Goethestraße','Hauptstraße','Parkstraße','Ringstraße','Uferweg','Schillerstraße','Mozartstraße','Eichendorffweg','Am Anger','Burgstraße','Marktstraße','Kastanienweg','Heideweg','Brunnenstraße','Querweg','Sonnenweg','Ulmenstraße'];
+  demoStreets=[];let q=0;
+  for(let j=0;j<R;j++)for(const o of[.3,.7]){const la=lat0-(j+o)*dy,pts=[];for(let x=0;x<=C*4;x++)pts.push([lon0+x*dx/4,la]);demoStreets.push({name:sn[q++%sn.length],pts})}
+  for(let i=0;i<C;i++)for(const o of[.3,.7]){const lo=lon0+(i+o)*dx,pts=[];for(let y=0;y<=R*4;y++)pts.push([lo,lat0-y*dy/4]);demoStreets.push({name:sn[q++%sn.length],pts})}
   return out;
 }
 
 /* ---------- Geometrie ---------- */
-function prep(list){
-  const ll=list[0]?.ll; let lat0=0,c=0;
-  if(ll){list.forEach(b=>b.rings.forEach(rg=>rg.forEach(p=>{lat0+=p[1];c++})));lat0/=c||1}
-  const k=Math.cos(lat0*Math.PI/180);
-  list.forEach(b=>{
-    b.xy=b.rings.map(rg=>rg.map(p=>ll?[p[0]*111320*k,p[1]*110574]:[p[0],p[1]]));
-    let a=0,cx=0,cy=0;
-    b.xy.forEach((rg,ri)=>{let ra=0,rx=0,ry=0;for(let i=0;i<rg.length-1;i++){const[x0,y0]=rg[i],[x1,y1]=rg[i+1],f=x0*y1-x1*y0;ra+=f;rx+=(x0+x1)*f;ry+=(y0+y1)*f}
-      if(b.holes?.has(ri))a-=Math.abs(ra/2);else{a+=Math.abs(ra/2);if(Math.abs(ra)>Math.abs(b._big||0)){b._big=ra;cx=rx/(3*ra);cy=ry/(3*ra)}}});
-    b.km2=Math.max(a/1e6,.001);b.c=[cx,cy];
-    if(ll){b.ll_c=[cx/(111320*k),cy/110574]}
-  });
-}
+function utm(E,N){if(E>=32e6)E-=32e6;const a=6378137,e2=.00669438,ep=e2/(1-e2),k0=.9996,x=E-5e5,M=N/k0,mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const f=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu),sf=Math.sin(f),cf=Math.cos(f),tf=Math.tan(f);
+  const N1=a/Math.sqrt(1-e2*sf*sf),T=tf*tf,C=ep*cf*cf,R1=a*(1-e2)/(1-e2*sf*sf)**1.5,D=x/(N1*k0);
+  const lat=f-(N1*tf/R1)*(D*D/2-(5+3*T+10*C-4*C*C-9*ep)*D**4/24+(61+90*T+298*C+45*T*T-252*ep-3*C*C)*D**6/720);
+  const lon=(D-(1+2*T+C)*D**3/6+(5-2*C+28*T-3*C*C+8*ep+24*T*T)*D**5/120)/cf;return[9+lon*180/Math.PI,lat*180/Math.PI]}
+const toLL=q=>Math.abs(q[0])<=180&&Math.abs(q[1])<=90?[+q[0],+q[1]]:utm(+q[0],+q[1]);
+function prep(list){let lat0=0,c=0;list.forEach(b=>b.polys.forEach(p=>p[0].forEach(q=>{lat0+=q[1];c++})));lat0/=c||1;
+  const k=Math.cos(lat0*Math.PI/180),P=q=>[q[0]*111320*k,q[1]*110574];
+  list.forEach(b=>{let a=0,big=0,cx=0,cy=0;
+    b.polys.forEach(p=>p.forEach((rg,ri)=>{const xy=rg.map(P);let ra=0,rx=0,ry=0;for(let i=0;i<xy.length-1;i++){const[x0,y0]=xy[i],[x1,y1]=xy[i+1],f=x0*y1-x1*y0;ra+=f;rx+=(x0+x1)*f;ry+=(y0+y1)*f}
+      if(ri)a-=Math.abs(ra/2);else{a+=Math.abs(ra/2);if(Math.abs(ra)>big){big=Math.abs(ra);cx=rx/(3*ra);cy=ry/(3*ra)}}}));
+    b.km2=Math.max(a/1e6,.001);b.ll_c=[cx/(111320*k),cy/110574]})}
 
 /* ---------- Kennzahlen ---------- */
 function prank(arr){const s=[...arr].sort((a,b)=>a-b),n=s.length;return arr.map(v=>{if(n<2)return 1;let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;s[m]<v?lo=m+1:hi=m}return lo/(n-1)})}
@@ -269,37 +287,59 @@ function compute(){
   $('#vH').textContent=wH;$('#vR').textContent=wR;$('#vD').textContent=wD;$('#vT').textContent=Math.round(th*100)+' %';
 }
 
-/* ---------- Zeichnen ---------- */
+/* ---------- Karte ---------- */
 const RAMP={score:['#f3efe0','#005437'],gs:['#f3efe0','#008939'],brief:['#eef6fb','#0a5f8a'],res:['#f6f0d8','#6a7f12']};
 const VAL={score:b=>b.score/100,gs:b=>b.gs,brief:b=>b.brief,res:b=>b.res};
-const LBL={score:b=>Math.round(b.score)+' von 100',gs:b=>pct(b.gs,1),brief:b=>pct(b.brief),res:b=>num(b.res)+' Stimmen'};
+const LBL={gs:v=>pct(v,1),brief:v=>pct(v),res:v=>num(v)+' Stimmen'};
+const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(lo,hi,t)=>{const a=hx(lo),b=hx(hi);return'#'+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,'0')).join('')};
 function classes(){const v=rows.map(VAL[mode]).sort((a,b)=>a-b);return[.2,.4,.6,.8].map(q=>v[Math.floor(q*(v.length-1))])}
-function colorOf(b,br){const v=VAL[mode](b);let c=0;br.forEach(t=>{if(v>t)c++});const[lo,hi]=RAMP[mode];return`color-mix(in oklab,${hi} ${c*25}%,${lo})`}
-const svg=$('#map'),fig=$('#fig'),tip=$('#tip');
-function draw(){
-  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!rows.length)return;
-  let x0=1/0,y0=1/0,x1=-1/0,y1=-1/0;rows.forEach(b=>b.xy.forEach(rg=>rg.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)})));
-  const m=14,sc=Math.min((W-2*m)/(x1-x0||1),(H-2*m)/(y1-y0||1)),ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
-  const P=([x,y])=>[(ox+(x-x0)*sc).toFixed(1),(oy+(y1-y)*sc).toFixed(1)];
-  const br=classes();let out='',lab='';
-  rows.forEach((b,i)=>{
-    const d=b.xy.map(rg=>'M'+rg.map(p=>P(p).join(',')).join('L')+'Z').join('');
-    out+=`<path d="${d}" data-i="${i}" fill-rule="evenodd" style="fill:${colorOf(b,br)}"${b===sel?' class="sel"':''}/>`;
-    const[cx,cy]=P(b.c),ext=Math.sqrt(b.km2*1e6)*sc;
-    if(mode==='score'&&b.wave===1)lab+=`<circle cx="${cx}" cy="${+cy-(ext>34?9:0)}" r="${ext>20?5:3}" fill="#fff17a" stroke="#10231a" stroke-width="1.5" pointer-events="none"/>`;
-    if(ext>34)lab+=`<text x="${cx}" y="${+cy+(mode==='score'&&b.wave===1?9:4)}" text-anchor="middle">${esc(b.id)}</text>`;
-  });
-  svg.innerHTML=out+lab;
-  const[lo,hi]=RAMP[mode];
-  $('#legend').innerHTML=`<span>${{score:'Priorität',gs:'Grünen-Anteil (Urne)',brief:'Anteil mit Wahlschein',res:'Grüne Nichtwähler:innen'}[mode]}</span><span>${mode==='score'?'niedrig':esc(LBL[mode]({score:0,gs:br[0],brief:br[0],res:br[0]}))}</span><span class="ramp">${[0,1,2,3,4].map(c=>`<i style="background:color-mix(in oklab,${hi} ${c*25}%,${lo})"></i>`).join('')}</span><span>${mode==='score'?'hoch':esc(LBL[mode]({score:0,gs:br[3],brief:br[3],res:br[3]}))}</span>${mode==='score'?'<span><i class="pin"></i> frühe Welle (viel Briefwahl)</span>':''}<span>Fünf gleich große Gruppen</span>`;
-}
-const ro=new ResizeObserver(draw);ro.observe(svg);
-svg.addEventListener('mousemove',e=>{const i=e.target.dataset?.i;if(i==null){tip.style.display='none';return}
-  const b=rows[i],r=fig.getBoundingClientRect();
-  tip.innerHTML=`<b>${esc(b.id)} ${esc(b.name)}</b><br>Priorität ${Math.round(b.score)} · Rang ${b.rank}<br>Grüne ${pct(b.gs,1)} · Briefwahl ${pct(b.brief)}<br>Reserve ≈ ${num(b.res)} Stimmen<br><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'Frühe Welle':'Schlussspurt'}</span>`;
-  tip.style.display='block';const x=e.clientX-r.left,y=e.clientY-r.top;tip.style.left=Math.min(x+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=Math.max(6,y-tip.offsetHeight-10)+'px'});
-svg.addEventListener('mouseleave',()=>tip.style.display='none');
-svg.addEventListener('click',e=>{const i=e.target.dataset?.i;if(i!=null)pick(rows[i])});
+function colorOf(b,br){const v=VAL[mode](b);let c=0;br.forEach(t=>{if(v>t)c++});const[lo,hi]=RAMP[mode];return mix(lo,hi,c/4)}
+const fig=$('#fig'),info=$('#info'),note=t=>{$('#mapNote').textContent=t};
+const map=L.map('map',{zoomSnap:.25,wheelPxPerZoomLevel:90});
+const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap-Mitwirkende',errorTileUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='});
+let tileErr=0,tileOk=false,baseOn=false,streets=[];
+tiles.on('tileload',()=>{tileOk=true});
+tiles.on('tileerror',()=>{if(++tileErr===4&&!tileOk)note('Der Stadtplan wird in dieser Ansicht blockiert (im Claude-Viewer gesperrt). Öffnet index.html lokal oder über GitHub Pages, oder ladet unten den Straßen-Layer: der funktioniert überall.')});
+map.createPane('streets');map.getPane('streets').style.zIndex=450;map.getPane('streets').style.pointerEvents='none';
+const strRenderer=L.canvas({pane:'streets'});
+const gPoly=L.featureGroup().addTo(map),gPin=L.layerGroup().addTo(map),gLbl=L.layerGroup().addTo(map),gStr=L.layerGroup().addTo(map);
+L.DomEvent.disableClickPropagation(info);L.DomEvent.disableScrollPropagation(info);
+function tipHtml(b){return`<b>${esc(b.id)} ${esc(b.name)}</b><br>Priorität ${Math.round(b.score)} · Rang ${b.rank}<br>Grüne ${pct(b.gs,1)} · Briefwahl ${pct(b.brief)}<br>Reserve ≈ ${num(b.res)} Stimmen<br><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'Frühe Welle':'Schlussspurt'}</span>`}
+function build(){gPoly.clearLayers();
+  rows.forEach(b=>{b.poly=L.polygon(b.polys.map(p=>p.map(rg=>rg.map(([x,y])=>[y,x]))),{weight:1,color:'#fff'}).on('click',()=>pick(b,false)).bindTooltip(()=>tipHtml(b),{sticky:true});gPoly.addLayer(b.poly)});
+  $('#find').innerHTML='<option value="">Bezirk finden</option>'+[...rows].sort((a,b)=>a.id.localeCompare(b.id,'de',{numeric:true})).map(b=>`<option value="${esc(b.id)}">${esc(b.id)} ${esc(b.name)}</option>`).join('');
+  map.invalidateSize();autoFit=true;map.fitBounds(gPoly.getBounds(),{padding:[12,12]})}
+function setBase(on){baseOn=on;if(on)tiles.addTo(map);else tiles.remove();$('#base').setAttribute('aria-pressed',on);
+  note(on&&isDemo?'Achtung: Die Beispielbezirke sind fiktiv und liegen nur zur Anschauung über einem echten Stadtplan.':'');tileErr=0;draw()}
+function setStreets(list){streets=list.filter(st=>st.pts.length>1).map(st=>({...st,bb:L.latLngBounds(st.pts.map(([x,y])=>[y,x]))}));gStr.clearLayers();
+  streets.forEach(st=>gStr.addLayer(L.polyline(st.pts.map(([x,y])=>[y,x]),{renderer:strRenderer,color:'#10231a',weight:1.4,opacity:.45,interactive:false})))}
+function draw(){if(!rows.length||!rows[0].poly)return;const br=classes();gPin.clearLayers();
+  rows.forEach(b=>{b.poly.setStyle({fillColor:colorOf(b,br),fillOpacity:baseOn?.6:.92,color:b===sel?'#e6007e':(baseOn?'#10231a':'#ffffff'),weight:b===sel?4:1.2,opacity:baseOn?.7:1});
+    if(mode==='score'&&b.wave===1)gPin.addLayer(L.circleMarker([b.ll_c[1],b.ll_c[0]],{radius:6,color:'#10231a',weight:1.5,fillColor:'#fff17a',fillOpacity:1,interactive:false}))});
+  if(sel)sel.poly.bringToFront();labels();legend(br)}
+function labels(){gLbl.clearLayers();if(!rows[0]?.poly)return;rows.forEach(b=>{const bb=b.poly.getBounds(),p1=map.latLngToContainerPoint(bb.getNorthWest()),p2=map.latLngToContainerPoint(bb.getSouthEast());if(p2.x-p1.x<48)return;
+  const pin=mode==='score'&&b.wave===1;gLbl.addLayer(L.marker([b.ll_c[1],b.ll_c[0]],{interactive:false,keyboard:false,icon:L.divIcon({className:'lbl',html:esc(b.id),iconSize:[60,16],iconAnchor:[30,pin?-7:8]})}))})}
+map.on('zoomend',labels);
+function legend(br){const[lo,hi]=RAMP[mode],end=k=>mode==='score'?(k?'hoch':'niedrig'):esc(LBL[mode](br[k?3:0]));
+  $('#legend').innerHTML=`<span>${{score:'Priorität',gs:'Grünen-Anteil (Urne)',brief:'Anteil mit Wahlschein',res:'Grüne Nichtwähler:innen'}[mode]}</span><span>${end(0)}</span><span class="ramp">${[0,1,2,3,4].map(c=>`<i style="background:${mix(lo,hi,c/4)}"></i>`).join('')}</span><span>${end(1)}</span>${mode==='score'?'<span><i class="pin"></i> frühe Welle (viel Briefwahl)</span>':''}<span>Fünf gleich große Gruppen</span>`}
+function pip(pt,rg){let c=false;for(let i=0,j=rg.length-1;i<rg.length;j=i++){const[xi,yi]=rg[i],[xj,yj]=rg[j];if((yi>pt[1])!==(yj>pt[1])&&pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi)c=!c}return c}
+function streetsIn(b){const bb=b.poly.getBounds(),out=new Set();
+  streets.forEach(st=>{if(!st.name||out.has(st.name)||!bb.intersects(st.bb))return;if(st.pts.some(q=>b.polys.some(pl=>pip(q,pl[0])&&!pl.slice(1).some(h=>pip(q,h)))))out.add(st.name)});
+  return[...out].sort((a,b)=>a.localeCompare(b,'de'))}
+let selStreets=[];
+function showInfo(){if(!sel){info.hidden=true;return}const b=sel,WD=waveDates();selStreets=streets.length?streetsIn(b):[];info.hidden=false;
+  info.innerHTML=`<button class="x" data-a="close" aria-label="Schließen">×</button><h3>${esc(b.id)} ${esc(b.name)}</h3><p>Priorität <b>${Math.round(b.score)}</b> · Rang ${b.rank} von ${rows.length}<br>Grüne ${pct(b.gs,1)} · Briefwahl ${pct(b.brief)}<br>${num(b.doors)} Türen ≈ ${num(b.doors/(+$('#dph').value||30))} Team-Stunden<br><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'Frühe Welle: '+fmtD(WD.w1[0])+' bis '+fmtD(WD.w1[1]):'Schlussspurt: '+fmtD(WD.w2[0])+' bis '+fmtD(WD.w2[1])}</span></p>`+
+  (selStreets.length?`<p><b>${selStreets.length} Straßen:</b> ${esc(selStreets.join(', '))}</p><div class="row"><button data-a="streets">Laufliste kopieren</button><span class="note" id="iMsg"></span></div>`:`<p class="note">Ladet den Straßen-Layer, dann steht hier die Laufliste.</p>`)+
+  (isDemo?'':`<p style="margin:0"><a href="https://www.openstreetmap.org/#map=17/${b.ll_c[1].toFixed(5)}/${b.ll_c[0].toFixed(5)}" target="_blank" rel="noopener">In OpenStreetMap öffnen</a></p>`)}
+info.addEventListener('click',e=>{const a=e.target.closest('[data-a]')?.dataset.a;if(a==='close')pick(null);
+  if(a==='streets'){const WD=waveDates();copyTxt(`Bezirk ${sel.id} ${sel.name}\n${sel.wave===1?'Frühe Welle':'Schlussspurt'}\n\n`+selStreets.join('\n'),$('#iMsg'),'Kopiert.')}});
+$('#base').addEventListener('click',()=>setBase(!baseOn));
+$('#fsb').addEventListener('click',()=>{const on=fig.classList.toggle('fs');$('#fsb').textContent=on?'Vollbild beenden':'Vollbild';if(on){const x=document.createElement('button');x.id='fsx';x.textContent='Vollbild beenden';x.className='pri';x.style.cssText='position:absolute;top:10px;right:10px;z-index:900';x.onclick=()=>$('#fsb').click();fig.append(x)}else $('#fsx')?.remove();setTimeout(()=>{map.invalidateSize();labels()},50)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&fig.classList.contains('fs'))$('#fsb').click()});
+$('#find').addEventListener('change',e=>{const b=rows.find(x=>x.id===e.target.value);if(b)pick(b,true,true)});
+let autoFit=true;map.on('dragstart',()=>{autoFit=false});
+const roMap=new ResizeObserver(()=>{map.invalidateSize();if(autoFit&&rows[0]?.poly&&fig.clientHeight)map.fitBounds(gPoly.getBounds(),{padding:[12,12]})});roMap.observe(fig);
 
 function waveDates(){const[y,m,d]=$('#eDate').value.split('-').map(Number);const E=new Date(y,m-1,d||1),a=n=>{const x=new Date(E);x.setDate(x.getDate()-n);return x};
   return{E,w1:[a(42),a(22)],w2:[a(14),a(1)]}}
@@ -312,13 +352,14 @@ function render(){
   $('#waves').innerHTML=`<b>Frühe Welle:</b> ${fmtD(WD.w1[0])} bis ${fmtD(WD.w1[1])}, rund um den Briefwahlstart.<br><b>Schlussspurt:</b> ${fmtD(WD.w2[0])} bis ${fmtD(WD.w2[1])}.<br>${n1} von ${rows.length} Bezirken liegen über der Schwelle.`;
   const tD10=top.reduce((s,b)=>s+b.doors,0);
   $('#effort').innerHTML=`Top 10 = <b>${num(tD10)} Türen</b>, also rund <b>${num(tD10/dph)} Team-Stunden</b>. Mit 5 Zweierteams à 2 Stunden pro Abend sind das ${num(tD10/dph/10)} Abende.`;
-  table();draw();
+  table();draw();showInfo();
 }
 function table(){
   const k=sortK,s=[...rows].sort((a,b)=>{const x=a[k],y=b[k];return(typeof x==='string'?x.localeCompare(y,'de',{numeric:true}):x-y)*sortDir});
   $('#tbl tbody').innerHTML=s.map(b=>`<tr data-id="${esc(b.id)}"${b===sel?' class="sel"':''}><td>${b.rank}</td><td>${esc(b.id)}</td><td>${esc(b.name)}</td><td><b>${Math.round(b.score)}</b></td><td>${pct(b.gs,1)}</td><td>${pct(b.brief)}</td><td>${num(b.nw)}</td><td>${num(b.res)}</td><td>${num(b.doors)}</td><td><span class="wave ${b.wave===1?'w1':'w2'}">${b.wave===1?'früh':'spät'}</span></td></tr>`).join('');
 }
-function pick(b){sel=sel===b?null:b;render();if(sel){$(`#tbl tr[data-id="${CSS.escape(sel.id)}"]`)?.scrollIntoView({block:'nearest'})}}
+function pick(b,zoom=true,keep=false){sel=b&&(keep||sel!==b)?b:null;render();if(sel){$(`#tbl tr[data-id="${CSS.escape(sel.id)}"]`)?.scrollIntoView({block:'nearest'});
+  if(zoom){autoFit=false;const rm=matchMedia('(prefers-reduced-motion:reduce)').matches;rm?map.fitBounds(sel.poly.getBounds(),{maxZoom:16,padding:[40,40]}):map.flyToBounds(sel.poly.getBounds(),{maxZoom:16,padding:[40,40],duration:.6});if(fig.getBoundingClientRect().top<0||fig.getBoundingClientRect().top>innerHeight*.5)fig.scrollIntoView({behavior:rm?'auto':'smooth',block:'start'})}}}
 $('#top').addEventListener('click',e=>{const li=e.target.closest('li');if(li)pick(rows.find(b=>b.id===li.dataset.id))});
 $('#tbl tbody').addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr)pick(rows.find(b=>b.id===tr.dataset.id))});
 $$('#tbl th').forEach(th=>th.addEventListener('click',()=>{const k=th.dataset.k;sortDir=sortK===k?-sortDir:(['rank','id','name','wave'].includes(k)?1:-1);sortK=k;table()}));
@@ -360,23 +401,28 @@ $('#apply').addEventListener('click',()=>{
   if(['id','A','B','D','G'].some(k=>I[k]<0)){$('#sJoin').innerHTML='<span class="warn">Bitte mindestens Nummer, Wahlberechtigte, Wähler:innen, Gültige und Grüne zuordnen.</span>';return}
   const res=new Map(csv.r.map(r=>[normId(r[I.id]),r])),kG=$('#kGeo').value,nG=$('#nGeo').value,out=[];let miss=0;
   geo.forEach(f=>{const id=normId(f.properties?.[kG]),r=res.get(id);if(!r){miss++;return}
-    const g=f.geometry,polys=g.type==='Polygon'?[g.coordinates]:g.coordinates,rings=[],holes=new Set();
-    polys.forEach(p=>p.forEach((rg,ri)=>{if(ri>0)holes.add(rings.length);rings.push(rg)}));
-    const ll=Math.abs(rings[0][0][0])<=180&&Math.abs(rings[0][0][1])<=90;
-    out.push({id,name:String((I.name>=0&&r[I.name])||f.properties?.[nG]||'Bezirk '+id),A:toN(r[I.A]),A2:I.A2>=0?toN(r[I.A2]):0,B:toN(r[I.B]),D:toN(r[I.D]),G:toN(r[I.G]),rings,holes,ll})});
+    const g=f.geometry,polys=(g.type==='Polygon'?[g.coordinates]:g.coordinates).map(p=>p.map(rg=>rg.map(toLL)));
+    out.push({id,name:String((I.name>=0&&r[I.name])||f.properties?.[nG]||'Bezirk '+id),A:toN(r[I.A]),A2:I.A2>=0?toN(r[I.A2]):0,B:toN(r[I.B]),D:toN(r[I.D]),G:toN(r[I.G]),polys})});
   if(!out.length){$('#sJoin').innerHTML='<span class="warn">Keine Nummer passt zusammen. Stimmen die gewählten Felder?</span>';return}
-  rows=out;isDemo=false;sel=null;prep(rows);
+  rows=out;isDemo=false;sel=null;prep(rows);build();setStreets([]);setBase(true);
   medTh();
   $('#dataTag').textContent=`Eigene Daten: ${rows.length} Bezirke`;
   $('#sJoin').innerHTML=`<span class="ok">${rows.length} Bezirke verknüpft.</span>${miss?` <span class="warn">${miss} Flächen ohne Ergebnis.</span>`:''} ${I.A2<0?'<span class="warn">Ohne Wahlschein-Spalte gibt es keine Briefwahl-Tendenz.</span>':''}`;
   render();scrollTo({top:0,behavior:'smooth'})});
-$('#demo').addEventListener('click',()=>{rows=demo();prep(rows);isDemo=true;sel=null;medTh();$('#dataTag').textContent='Beispieldaten: Musterstadt (fiktiv)';$('#sJoin').textContent='';render()});
+$('#demo').addEventListener('click',()=>{rows=demo();prep(rows);isDemo=true;sel=null;medTh();build();setStreets(demoStreets);setBase(false);$('#dataTag').textContent='Beispieldaten: Musterstadt (fiktiv)';$('#sJoin').textContent='';render()});
+
+$('#copyOvp').addEventListener('click',()=>copyTxt($('#ovp').textContent,$('#sStr'),'Abfrage kopiert. „STADT“ durch euren Ort ersetzen.'));
+$('#fStr').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text()),list=[];
+    (j.features||[]).forEach(ft=>{const g=ft.geometry,n=ft.properties?.name;if(!g||!n)return;const ls=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:g.type==='Polygon'?[g.coordinates[0]]:[];ls.forEach(l=>list.push({name:String(n),pts:l.map(toLL)}))});
+    if(!list.length)throw 0;setStreets(list);$('#sStr').innerHTML=`<span class="ok">${list.length} Straßenabschnitte geladen.</span> Klickt einen Bezirk an: links unten in der Karte steht die Laufliste.`;showInfo()}
+  catch{$('#sStr').innerHTML='<span class="warn">Keine benannten Straßen gefunden. Export als GeoJSON aus overpass-turbo nutzen.</span>'}});
 
 /* ---------- Start ---------- */
 function medTh(){const v=rows.map(b=>b.A?b.A2/b.A:0).sort((a,b)=>a-b);$('#bT').value=Math.round(v[Math.floor(v.length/2)]*100)||35}
 function save(){try{localStorage.setItem('hk',JSON.stringify(Object.fromEntries(['wH','wR','wD','eDate','hh','dph'].map(k=>[k,$('#'+k).value]))))}catch{}}
 try{const s=JSON.parse(localStorage.getItem('hk')||'{}');Object.entries(s).forEach(([k,v])=>{const el=$('#'+k);if(el)el.value=v})}catch{}
-rows=demo();prep(rows);medTh();render();
+rows=demo();prep(rows);medTh();build();setStreets(demoStreets);setBase(false);render();
 }
 </script>
 </body>
